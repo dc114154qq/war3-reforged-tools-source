@@ -7,7 +7,8 @@
 | 1.0.0 | `versions/hotkeys-v1.0.0/` | 在该目录执行 `python tools/build_hotkeys.py` |
 | 1.0.1 | `versions/hotkeys-v1.0.1/` | 在该目录执行 `python tools/build_hotkeys.py` |
 | 2.0.0 | `versions/hotkeys-v2.0.0/` | 在该目录执行 `python tools/build_war3_hotkeys.py` |
-| 2.0.1 | 仓库根目录；标签 `hotkeys-v2.0.1` | 在仓库根目录执行 `python tools/build_war3_hotkeys.py` |
+| 2.0.1 | 标签 `hotkeys-v2.0.1` | 检出标签后执行 `python tools/build_war3_hotkeys.py` |
+| 2.0.2 | 仓库根目录及标签 `hotkeys-v2.0.2` | 在仓库根目录执行 `python tools/build_war3_hotkeys.py` |
 
 Windows x64、Python 3.12、LLVM Clang、MSVC/Windows SDK 是构建前提。先安装根目录 `requirements-hotkeys.txt`。
 旧版源码及 spec 与原存档保持一致；为 1.0.0/1.0.1 补充的构建脚本仅把 helper 编译及 PyInstaller 命令串起来。

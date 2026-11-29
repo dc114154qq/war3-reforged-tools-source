@@ -23,7 +23,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='War3ReforgedHotkeys-v2.0.1',
+    name='War3ReforgedHotkeys-v2.0.2',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -37,5 +37,5 @@ exe = EXE(
     codesign_identity=None,
     entitlements_file=None,
     icon='assets/hotkey_icon.ico',
-    version='tools/war3_hotkey_201_version_info.txt',
+    version='tools/war3_hotkey_202_version_info.txt',
 )

@@ -47,7 +47,7 @@
 !/test_war3_hotkey_tool.py
 !/tools/build_war3_hotkey_bridge.py
 !/tools/build_war3_hotkeys.py
-!/tools/war3_hotkey_201_version_info.txt
+!/tools/war3_hotkey_202_version_info.txt
 !/tools/war3_hotkey_bridge.c
 !/tools/war3_hotkey_bridge_core.c
 !/tools/war3_hotkey_bridge_profile.h

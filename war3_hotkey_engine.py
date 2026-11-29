@@ -66,6 +66,8 @@ INPUT_KEYBOARD = 1
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 INJECTED_MARKER = 0x57465248  # WFRH
 VK_TO_KEY_NAME = {vk: name for name, vk in KEY_NAME_TO_VK.items()}
+# Warcraft III's six default inventory shortcuts, in visual row order.
+INVENTORY_SLOT_KEYS = ("NUM7", "NUM8", "NUM4", "NUM5", "NUM1", "NUM2")
 
 ULONG_PTR = wintypes.WPARAM
 LRESULT = ctypes.c_ssize_t
@@ -471,7 +473,8 @@ def plan_binding_action(binding: CompiledBinding, modifiers: frozenset[str], pro
         and auto_modifier not in binding.source.modifiers
     )
     passthrough_target = (
-        binding.source.key == binding.target.key
+        binding.config.group != "item"
+        and binding.source.key == binding.target.key
         and not binding.source.modifiers
         and not binding.config.repeat
         and not self_cast
@@ -952,18 +955,20 @@ class HotkeyEngine:
         bindings: tuple[CompiledBinding, ...] | list[CompiledBinding],
         modifiers: frozenset[str],
     ) -> CompiledBinding | None:
-        return next(
-            (
-                binding
-                for binding in bindings
-                if binding.source.modifiers.issubset(modifiers)
-                and (
-                    binding.config.group == "item"
-                    or binding.config.group == self._command_context
-                )
-            ),
-            None,
-        )
+        for binding in bindings:
+            if not binding.source.modifiers.issubset(modifiers):
+                continue
+            if binding.config.group == "item":
+                # Preserve game shortcuts such as Ctrl+1 when only 1 is bound.
+                extra = modifiers - binding.source.modifiers
+                if not extra or (
+                    self._profile.self_cast_enabled
+                    and extra == {self._profile.self_cast_modifier.upper()}
+                ):
+                    return binding
+            elif binding.config.group == self._command_context:
+                return binding
+        return None
 
     def _current_modifiers(self) -> frozenset[str]:
         modifiers: set[str] = set()
@@ -1037,19 +1042,33 @@ class HotkeyEngine:
                     return self.sender.send_click("left")
                 return False
             return True
+        group = action.binding.config.group
         slot_index = action.binding.config.slot_index
         if slot_index is None:
             return False
-        if not self.frame_bridge.click_slot(
+        if group == "item":
+            if not (0 <= slot_index < len(INVENTORY_SLOT_KEYS)
+                    and profile.enabled and profile.enabled_groups.get("item", True)
+                    and not self._suspended and not self._chat_mode):
+                return False
+            if not self.sender.send_key(INVENTORY_SLOT_KEYS[slot_index], self._current_modifiers()):
+                return False
+        elif not self.frame_bridge.click_slot(
             game.hwnd,
             game.pid,
-            action.binding.config.group,
+            group,
             slot_index,
         ):
             return False
         if action.self_cast or action.smartcast:
             time.sleep(delay)
-            game = self.guard.snapshot()
+            latest = self.guard.snapshot()
+            if group == "item" and (
+                (latest.hwnd, latest.pid) != (game.hwnd, game.pid)
+                or not self.game_ready or self._chat_mode or self._suspended
+            ):
+                return False
+            game = latest
             if not game.foreground:
                 return False
             if action.self_cast:

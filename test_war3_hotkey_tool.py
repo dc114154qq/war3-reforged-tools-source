@@ -2,7 +2,7 @@ import ctypes
 import json
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from pathlib import Path
 
 from war3_hotkey_engine import (
@@ -15,6 +15,8 @@ from war3_hotkey_engine import (
     INPUT_MOUSE,
     WM_KEYDOWN,
     WM_KEYUP,
+    WM_SYSKEYDOWN,
+    WM_SYSKEYUP,
     command_context_for,
     native_ability_hotkeys,
     plan_binding_action,
@@ -369,6 +371,71 @@ class HotkeyEngineTests(unittest.TestCase):
         for context in ("ability", "spellbook", "shop"):
             engine._command_context = context
             self.assertIs(engine._matching_binding([binding], frozenset()), binding)
+
+    def test_default_inventory_keys_queue_six_numpad_actions(self):
+        guard = Mock()
+        guard.snapshot.return_value = GameWindowSnapshot(hwnd=10, pid=20, foreground=True)
+        bridge = Mock()
+        engine = HotkeyEngine(default_profile(), guard=guard, frame_bridge=bridge)
+        engine._game_ready.set()
+
+        with patch.object(engine.sender, '_send', return_value=True) as send:
+            for source, numpad_vk in zip('123456', (0x67, 0x68, 0x64, 0x65, 0x61, 0x62)):
+                with self.subTest(key=source):
+                    event = KBDLLHOOKSTRUCT(ord(source), 0, 0, 0, 0)
+                    pointer = ctypes.addressof(event)
+                    self.assertEqual(engine._keyboard_callback(0, WM_KEYDOWN, pointer), 1)
+                    self.assertEqual(engine._keyboard_callback(0, WM_KEYDOWN, pointer), 1)
+                    self.assertTrue(engine._execute_binding(engine._actions.get_nowait()))
+                    down, up = send.call_args.args[0]
+                    self.assertEqual((down.ki.wVk, down.ki.dwFlags), (numpad_vk, 0))
+                    self.assertEqual((up.ki.wVk, up.ki.dwFlags), (numpad_vk, KEYEVENTF_KEYUP))
+                    self.assertEqual(engine._keyboard_callback(0, WM_KEYUP, pointer), 1)
+                    self.assertTrue(engine._actions.empty())
+        bridge.click_slot.assert_not_called()
+
+    def test_inventory_alt_binding_releases_and_restores_modifier(self):
+        profile = default_profile()
+        item = next(binding for binding in profile.bindings if binding.group == 'item')
+        item.source = item.target = 'Alt+Q'
+        guard = Mock()
+        guard.snapshot.return_value = GameWindowSnapshot(hwnd=10, pid=20, foreground=True)
+        engine = HotkeyEngine(profile, guard=guard)
+        engine._game_ready.set()
+        engine._physical_keys.add(0xA4)
+        event = KBDLLHOOKSTRUCT(ord('Q'), 0, 0, 0, 0)
+        pointer = ctypes.addressof(event)
+
+        with patch.object(engine.sender, '_send', return_value=True) as send:
+            self.assertEqual(engine._keyboard_callback(0, WM_SYSKEYDOWN, pointer), 1)
+            self.assertTrue(engine._execute_binding(engine._actions.get_nowait()))
+            self.assertEqual([(i.ki.wVk, i.ki.dwFlags) for i in send.call_args.args[0]],
+                             [(0x12, KEYEVENTF_KEYUP), (0x67, 0), (0x67, KEYEVENTF_KEYUP), (0x12, 0)])
+            self.assertEqual(engine._keyboard_callback(0, WM_SYSKEYUP, pointer), 1)
+
+    def test_plain_inventory_key_does_not_consume_control_group_shortcut(self):
+        engine = HotkeyEngine(default_profile(), guard=Mock())
+        engine._game_ready.set()
+        engine._physical_keys.add(0xA2)
+        event = KBDLLHOOKSTRUCT(ord('1'), 0, 0, 0, 0)
+        with patch('war3_hotkey_engine.user32') as user:
+            user.CallNextHookEx.return_value = 777
+            self.assertEqual(engine._keyboard_callback(0, WM_KEYDOWN, ctypes.addressof(event)), 777)
+        self.assertTrue(engine._actions.empty())
+
+    def test_failed_inventory_key_does_not_click_smartcast_target(self):
+        profile = default_profile()
+        item = next(binding for binding in profile.bindings if binding.group == 'item')
+        item.smartcast = True
+        guard = Mock()
+        guard.snapshot.return_value = GameWindowSnapshot(hwnd=10, pid=20, foreground=True)
+        engine = HotkeyEngine(profile, guard=guard)
+        engine._game_ready.set()
+        engine.sender = Mock()
+        engine.sender.send_key.return_value = False
+        action = plan_binding_action(engine._keyboard_bindings[ord('1')][0], frozenset(), profile)
+        self.assertFalse(engine._execute_binding(action))
+        engine.sender.send_click.assert_not_called()
 
     def test_passthrough_smartcast_only_clicks_current_cursor(self):
         profile = default_profile()

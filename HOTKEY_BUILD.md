@@ -1,4 +1,4 @@
-# 改键工具 2.0.1 源码构建
+# 改键工具 2.0.2 源码构建
 
 此版本是独立改键工具，不是修改器。适配包按游戏 PE 构建指纹自动区分 `3.0.0.24268`、`3.0.1.24323` 与 `3.0.1.24371`；未知 3.x 构建不沿用旧地址。
 
@@ -13,7 +13,7 @@ python -m pytest -q test_war3_hotkey_tool.py test_hotkey_adapters.py test_hotkey
 python tools/build_war3_hotkeys.py
 ```
 
-输出为 `dist/War3ReforgedHotkeys-v2.0.1.exe`。构建脚本从已提交 C 源码生成旧版 helper 和三份独立 3.x 桥 DLL；版本头文件从对应 JSON 生成。`.spec` 明确收集 Capstone 的 `capstone/lib/capstone.dll` 和高清 PNG，避免出现源码可运行而 EXE 缺依赖的情况。
+输出为 `dist/War3ReforgedHotkeys-v2.0.2.exe`。构建脚本从已提交 C 源码生成旧版 helper 和三份独立 3.x 桥 DLL，版本头文件从对应 JSON 生成。`.spec` 包含 `capstone/lib/capstone.dll` 和高清 PNG。
 
 仅编译原生依赖：
 
@@ -29,7 +29,7 @@ python tools/build_war3_hotkey_bridge.py --game-version 3.0.1.24371 --check-head
 构建验证应区分原生表读回和实际按键效果。`--self-test-engine` 只验证输入引擎启动；对局初始化和 12 格配置读回可用下面的命令核对，PID 必须替换为当前实际目标：
 
 ```powershell
-dist/War3ReforgedHotkeys-v2.0.1.exe --self-test-native --expected-game-pid 12345 --diagnostic-output build/native-check.json
+dist/War3ReforgedHotkeys-v2.0.2.exe --self-test-native --expected-game-pid 12345 --diagnostic-output build/native-check.json
 ```
 
 2026-10-02 交付包完成 77 项自动测试、打包后的初始化及读回验证，用户随后报告实际使用可用。3.0.0 配置保持原有独立适配；本次用户实测的游戏为 3.0.1.24323。不据此宣称其他构建或所有外机均已实测。

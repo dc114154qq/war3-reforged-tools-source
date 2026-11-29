@@ -160,6 +160,7 @@ def test_action_modes_reach_version_selected_frames_without_real_input(adapted_b
     engine.frame_bridge = bridge
     engine.sender = Mock()
     engine.sender.send_click.return_value = True
+    engine.sender.send_key.return_value = True
     engine._game_ready.set()
     binding = SimpleNamespace(config=BindingConfig('fixture', 'F1', 'Q', slot_index=0, group=group))
     action = BindingAction(binding=binding, modifiers=frozenset(), send_target=True,
@@ -168,7 +169,12 @@ def test_action_modes_reach_version_selected_frames_without_real_input(adapted_b
     with patch('war3_hotkey_engine.time.sleep'):
         assert engine._execute_binding(action)
     calls = bridge._dispatch.call_args_list
-    assert len(calls) == (2 if mode == 'self_cast' else 1)
+    if group == 'item':
+        engine.sender.send_key.assert_called_once_with('NUM7', frozenset())
+        assert len(calls) == (1 if mode == 'self_cast' else 0)
+    else:
+        engine.sender.send_key.assert_not_called()
+        assert len(calls) == (2 if mode == 'self_cast' else 1)
     if mode == 'self_cast':
         assert OP_STRUCT.unpack(calls[-1].args[2])[1] == 16  # portrait, index 0
     elif mode == 'smartcast':
